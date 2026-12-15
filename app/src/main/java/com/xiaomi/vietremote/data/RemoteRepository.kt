@@ -83,6 +83,15 @@ class RemoteRepository(context: Context) {
 
     private fun defaultStarterRemotes(): List<SavedRemote> = listOf(
         SavedRemote(
+            displayName = "Điều hòa Casper",
+            roomName = "Phòng khách",
+            category = DeviceCategory.AC,
+            brand = "Casper",
+            profileId = "ac_casper_1",
+            isPinned = true,
+            acState = AcState(power = false, temperatureC = 25, mode = AcMode.COOL, fanSpeed = AcFanSpeed.AUTO)
+        ),
+        SavedRemote(
             displayName = "Điều hòa Mitsubishi Heavy",
             roomName = "Phòng ngủ",
             category = DeviceCategory.AC,
@@ -92,7 +101,7 @@ class RemoteRepository(context: Context) {
             acState = AcState(power = false, temperatureC = 26, mode = AcMode.COOL, fanSpeed = AcFanSpeed.AUTO)
         ),
         SavedRemote(
-            displayName = "Tivi Phòng khách (Samsung)",
+            displayName = "Tivi Samsung",
             roomName = "Phòng khách",
             category = DeviceCategory.TV,
             brand = "Samsung",

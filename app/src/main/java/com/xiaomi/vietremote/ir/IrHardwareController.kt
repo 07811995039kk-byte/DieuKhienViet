@@ -32,15 +32,23 @@ data class TransmitResult(
 /**
  * Hardware Abstraction Layer around Android's ConsumerIrManager, specifically hardened
  * for Xiaomi 14 / HyperOS (Android 14 & 15):
- * - Lazily resolves ConsumerIrManager and recovers if HyperOS binder service restarts
- * - Validates and clamps carrier frequency against hardware-supported ranges
- * - Executes transmit() off the main thread with serialization to avoid overlapping IR bursts
+ * - Caches ConsumerIrManager + carrier ranges + emitter presence to avoid per-tap Binder IPC lag
+ * - Automatically invalidates cache and recovers if HyperOS binder service restarts
+ * - Validates positive pulse durations and clamps carrier frequency against hardware ranges
+ * - Executes blocking HAL transmit() on Dispatchers.IO with strict lock serialization
  * - Provides crisp tactile haptic feedback & graceful simulation mode on non-IR devices
  */
 class IrHardwareController(private val context: Context) {
 
     @Volatile
     private var cachedManager: ConsumerIrManager? = null
+
+    @Volatile
+    private var cachedHasIr: Boolean? = null
+
+    @Volatile
+    private var cachedRanges: List<IntRange>? = null
+
     private val transmitLock = Any()
 
     private fun getManager(): ConsumerIrManager? {
@@ -55,13 +63,23 @@ class IrHardwareController(private val context: Context) {
         }
     }
 
+    private fun invalidateCache() {
+        cachedManager = null
+        cachedHasIr = null
+        cachedRanges = null
+    }
+
     fun inspectHardware(): IrHardwareInfo {
+        // Force fresh hardware check when user explicitly inspects diagnostics
+        invalidateCache()
         val mgr = getManager()
         val hasIr = try {
             mgr?.hasIrEmitter() == true
         } catch (_: Throwable) {
             false
         }
+        cachedHasIr = hasIr
+
         val ranges = if (hasIr) {
             try {
                 mgr?.carrierFrequencies?.map { it.minFrequency..it.maxFrequency }.orEmpty()
@@ -71,6 +89,7 @@ class IrHardwareController(private val context: Context) {
         } else {
             emptyList()
         }
+        cachedRanges = ranges
 
         val manufacturer = Build.MANUFACTURER.orEmpty()
         val model = Build.MODEL.orEmpty()
@@ -102,11 +121,11 @@ class IrHardwareController(private val context: Context) {
     suspend fun transmit(
         frame: EncodedIrFrame,
         hapticEnabled: Boolean = true
-    ): TransmitResult = withContext(Dispatchers.Default) {
+    ): TransmitResult = withContext(Dispatchers.IO) {
         if (hapticEnabled) triggerHaptic()
 
         val pattern = frame.patternUs
-        if (pattern.size < 2) {
+        if (pattern.size < 2 || pattern.any { it <= 0 }) {
             return@withContext TransmitResult(
                 success = false,
                 simulated = false,
@@ -118,10 +137,12 @@ class IrHardwareController(private val context: Context) {
         }
 
         val mgr = getManager()
-        val hasIr = try {
-            mgr?.hasIrEmitter() == true
+        val hasIr = cachedHasIr ?: try {
+            val detected = mgr?.hasIrEmitter() == true
+            cachedHasIr = detected
+            detected
         } catch (_: Throwable) {
-            cachedManager = null
+            invalidateCache()
             false
         }
 
@@ -158,8 +179,7 @@ class IrHardwareController(private val context: Context) {
                     messageVi = "Thiếu quyền TRANSMIT_IR trên HyperOS: ${ex.message}"
                 )
             } catch (ex: Throwable) {
-                // Reset cached service reference in case HyperOS binder restarted
-                cachedManager = null
+                invalidateCache()
                 TransmitResult(
                     success = false,
                     simulated = false,
@@ -173,21 +193,22 @@ class IrHardwareController(private val context: Context) {
     }
 
     private fun clampFrequency(mgr: ConsumerIrManager, requestedHz: Int): Int {
-        val ranges = try {
-            mgr.carrierFrequencies
+        val ranges = cachedRanges ?: try {
+            val loaded = mgr.carrierFrequencies?.map { it.minFrequency..it.maxFrequency }.orEmpty()
+            cachedRanges = loaded
+            loaded
         } catch (_: Throwable) {
-            null
-        } ?: return requestedHz.coerceIn(30000, 60000)
+            emptyList()
+        }
 
         if (ranges.isEmpty()) return requestedHz.coerceIn(30000, 60000)
         for (r in ranges) {
-            if (requestedHz in r.minFrequency..r.maxFrequency) return requestedHz
+            if (requestedHz in r) return requestedHz
         }
-        // Pick closest supported frequency
         var best = requestedHz
         var minDist = Int.MAX_VALUE
         for (r in ranges) {
-            val candidate = requestedHz.coerceIn(r.minFrequency, r.maxFrequency)
+            val candidate = requestedHz.coerceIn(r.first, r.last)
             val dist = kotlin.math.abs(candidate - requestedHz)
             if (dist < minDist) {
                 minDist = dist

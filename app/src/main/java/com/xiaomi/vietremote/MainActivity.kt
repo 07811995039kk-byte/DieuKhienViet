@@ -45,6 +45,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.xiaomi.vietremote.model.DeviceCategory
 import com.xiaomi.vietremote.ui.screens.AcRemoteScreen
 import com.xiaomi.vietremote.ui.screens.AddDeviceWizardScreen
+import com.xiaomi.vietremote.ui.screens.AutoScanScreen
 import com.xiaomi.vietremote.ui.screens.DiagnosticsScreen
 import com.xiaomi.vietremote.ui.screens.DiyIrLabScreen
 import com.xiaomi.vietremote.ui.screens.HomeScreen
@@ -56,6 +57,10 @@ import com.xiaomi.vietremote.viewmodel.RemoteViewModel
 private sealed interface AppRoute {
     data object Home : AppRoute
     data class AddWizard(val initialCategory: DeviceCategory? = null) : AppRoute
+    data class AutoScan(
+        val preferredBrand: String? = null,
+        val replaceRemoteId: String? = null
+    ) : AppRoute
     data class RemoteControl(val remoteId: String) : AppRoute
     data object DiyLab : AppRoute
     data object Diagnostics : AppRoute
@@ -77,12 +82,18 @@ private fun VietRemoteApp(vm: RemoteViewModel = viewModel()) {
     var route by remember { mutableStateOf<AppRoute>(AppRoute.Home) }
 
     BackHandler(enabled = route !is AppRoute.Home) {
-        route = AppRoute.Home
+        if (route is AppRoute.AutoScan) {
+            vm.stopAutoScan()
+            val replaceId = (route as AppRoute.AutoScan).replaceRemoteId
+            route = if (replaceId != null) AppRoute.RemoteControl(replaceId) else AppRoute.Home
+        } else {
+            route = AppRoute.Home
+        }
     }
 
     VietRemoteTheme(themeMode = uiState.preferences.darkThemeMode) {
         val ext = LocalExtendedColors.current
-        val showBottomBar = route !is AppRoute.RemoteControl
+        val showBottomBar = route !is AppRoute.RemoteControl && route !is AppRoute.AutoScan
 
         Box(
             modifier = Modifier
@@ -100,6 +111,7 @@ private fun VietRemoteApp(vm: RemoteViewModel = viewModel()) {
                             vm.updateAcStateAndTransmit(remote.id, nextState, isPowerCommand = false)
                         },
                         onAddDevice = { cat -> route = AppRoute.AddWizard(cat) },
+                        onLaunchAutoScan = { route = AppRoute.AutoScan() },
                         onTogglePin = vm::togglePinRemote,
                         onRenameRemote = vm::renameRemote,
                         onDeleteRemote = vm::deleteRemote,
@@ -119,7 +131,35 @@ private fun VietRemoteApp(vm: RemoteViewModel = viewModel()) {
                             val saved = vm.addPairedRemote(profile, name, room)
                             route = AppRoute.RemoteControl(saved.id)
                         },
-                        onOpenDiyLab = { route = AppRoute.DiyLab }
+                        onOpenDiyLab = { route = AppRoute.DiyLab },
+                        onLaunchAutoScan = { brand -> route = AppRoute.AutoScan(preferredBrand = brand) }
+                    )
+                }
+
+                is AppRoute.AutoScan -> {
+                    AutoScanScreen(
+                        preferredBrand = current.preferredBrand,
+                        replaceRemoteId = current.replaceRemoteId,
+                        uiState = uiState,
+                        onInitScan = vm::initAutoScan,
+                        onStartScan = vm::startAutoScan,
+                        onPauseScan = vm::pauseAutoScan,
+                        onStopScan = vm::stopAutoScan,
+                        onStepScan = vm::stepAutoScan,
+                        onSetInterval = vm::setAutoScanInterval,
+                        onVerifyCommand = vm::verifyAutoScanCommand,
+                        onConfirmSave = { name, room ->
+                            val saved = vm.confirmAutoScanAndSave(name, room)
+                            route = if (saved != null) AppRoute.RemoteControl(saved.id) else AppRoute.Home
+                        },
+                        onBack = {
+                            vm.stopAutoScan()
+                            route = if (current.replaceRemoteId != null) {
+                                AppRoute.RemoteControl(current.replaceRemoteId)
+                            } else {
+                                AppRoute.Home
+                            }
+                        }
                     )
                 }
 
@@ -142,6 +182,12 @@ private fun VietRemoteApp(vm: RemoteViewModel = viewModel()) {
                                 },
                                 onSwitchProfile = { newProfile ->
                                     vm.switchRemoteProfile(remote.id, newProfile.id)
+                                },
+                                onLaunchAutoScan = {
+                                    route = AppRoute.AutoScan(
+                                        preferredBrand = remote.brand,
+                                        replaceRemoteId = remote.id
+                                    )
                                 }
                             )
                         } else {

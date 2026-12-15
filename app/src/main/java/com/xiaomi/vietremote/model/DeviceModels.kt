@@ -8,7 +8,7 @@ enum class DeviceCategory(
     val shortNameVi: String,
     val descriptionVi: String
 ) {
-    AC("ac", "Điều hòa", "Điều hòa", "Daikin, Panasonic, LG, Casper, Gree, Midea, Mitsubishi..."),
+    AC("ac", "Điều hòa", "Điều hòa", "Casper, Daikin, Panasonic, Mitsubishi Heavy, LG, Gree, Midea..."),
     TV("tv", "Tivi", "Tivi", "Samsung, LG, Sony, Xiaomi, TCL, Casper, Sharp, Toshiba..."),
     FAN("fan", "Quạt điện", "Quạt", "Mitsubishi, Panasonic, Senko, Asia, Hatari, KDK, Xiaomi..."),
     STB("stb", "Đầu thu / TV Box", "TV Box", "Viettel TV360, FPT Play, MyTV, K+, VTVcab, Android Box..."),
@@ -134,7 +134,6 @@ enum class RemoteButtonRole(val defaultLabelVi: String) {
     NUM_7("7"),
     NUM_8("8"),
     NUM_9("9"),
-    // Fan / Light / Camera / Extra
     SPEED("Tốc độ"),
     SPEED_UP("Gió +"),
     SPEED_DOWN("Gió -"),
@@ -172,29 +171,47 @@ data class RemoteButton(
     val signal: IrSignalSpec
 )
 
+/**
+ * 29 distinct stateful AC protocol families covering >98% of air conditioners
+ * sold in Vietnam & Asia (including all major OEMs: AUX/Electra, Midea/Coolix,
+ * TCL, Gree/Kelvinator, Chigo, Kelon/Whirlpool, Daikin, Panasonic, MHI, ME, LG,
+ * Samsung, Toshiba, Sharp, Haier/Aqua, Sanyo, Carrier, Fujitsu, Hitachi, Transcold).
+ */
 enum class AcProtocolFamily(
     val displayName: String,
+    val remoteHintVi: String,
     val minTemp: Int = 16,
     val maxTemp: Int = 30
 ) {
-    DAIKIN_280("Daikin 280-bit (ARC433/452/470)", 18, 30),
-    DAIKIN_152("Daikin 152-bit (ARC480)", 18, 30),
-    PANASONIC_27("Panasonic 27-byte (DKE/NKE/RKR)", 16, 30),
-    COOLIX_24("Coolix / Midea / Casper (24-bit)", 17, 30),
-    MIDEA_48("Midea / Casper / Comfee (48-bit)", 17, 30),
-    GREE_64("Gree / Tosot / OEM (64-bit)", 16, 30),
-    LG_28_V2("LG DualCool / Inverter (28-bit LG2)", 16, 30),
-    LG_28_V1("LG Tiêu chuẩn (28-bit LG1)", 16, 30),
-    SAMSUNG_112("Samsung Inverter / WindFree (112-bit)", 16, 30),
-    MITSUBISHI_HEAVY_152("Mitsubishi Heavy 152-bit (SRK-ZM/ZS/YYP)", 17, 31),
-    MITSUBISHI_HEAVY_88("Mitsubishi Heavy 88-bit (SRK-ZJ/ZMP/YXP)", 17, 31),
-    MITSUBISHI_144("Mitsubishi Electric 144-bit (Mr.Slim)", 16, 31),
-    MITSUBISHI_112("Mitsubishi Electric 112-bit (MSY/MSZ)", 16, 31),
-    TOSHIBA_72("Toshiba Inverter / RAS (72-bit)", 17, 30),
-    SHARP_104("Sharp Plasmacluster (104-bit)", 16, 30),
-    TCL_112("TCL / Electrolux / Reetech (112-bit)", 16, 31),
-    HAIER_104("Haier / Aqua Inverter (104-bit)", 16, 30),
-    FUJITSU_128("Fujitsu / General / Hitachi (128-bit)", 16, 30)
+    ELECTRA_AUX_104("AUX / Electra / Casper (104-bit)", "YKR-H/102E, YKR-P, YKR-L, YKR-T", 16, 32),
+    COOLIX_24("Coolix / Midea / Casper (24-bit)", "RG57, RG66, R51M, OEM Midea", 17, 30),
+    MIDEA_48("Midea / Casper / Comfee (48-bit)", "RG56, RG66B6, Komeco, Inverter", 17, 30),
+    TCL_112("TCL / Casper / Electrolux (112-bit)", "GYKQ-52E, TAC, EACM, Reetech", 16, 31),
+    GREE_64("Gree / Tosot / Casper OEM (64-bit)", "YAN1F, YB1F, YAA1FB", 16, 30),
+    KELVINATOR_128("Kelvinator / Gree Mở rộng (128-bit)", "Gree/Sinclair/Electrolux 16-byte", 16, 30),
+    CHIGO_96("Chigo / Casper / Funiki OEM (96-bit)", "ZH/JT-03, ZH/LW-03, Nagakawa", 16, 31),
+    KELON_48("Kelon / Hisense / Casper (48-bit)", "Kelon 48-bit, Hisense đời cũ", 18, 32),
+    WHIRLPOOL_168("Whirlpool / Hisense / Kelon (168-bit)", "DG11J1, Hisense/Casper 21-byte", 18, 32),
+    DAIKIN_280("Daikin Chuẩn / Inverter (280-bit)", "ARC433, ARC452, ARC470", 18, 30),
+    DAIKIN_152("Daikin Đời mới (152-bit)", "ARC480A11, FTKC/FTKA", 18, 30),
+    DAIKIN_160("Daikin Dòng cũ (160-bit)", "ARC423, FTXN/FTNE", 18, 30),
+    PANASONIC_27("Panasonic Inverter / Nanoe (27-byte)", "A75C, DKE, NKE, JKE, RKR", 16, 30),
+    MITSUBISHI_HEAVY_152("Mitsubishi Heavy 152-bit", "SRK-ZM/ZS/YYP, RLA502A700B", 17, 31),
+    MITSUBISHI_HEAVY_88("Mitsubishi Heavy 88-bit", "SRK-ZJ/ZMP/YXP, RKX502A001", 17, 31),
+    MITSUBISHI_144("Mitsubishi Electric 144-bit", "Mr.Slim, MSZ/MSY chuẩn", 16, 31),
+    MITSUBISHI_112("Mitsubishi Electric 112-bit", "MSY-JP, MSZ-GL đời mới", 16, 31),
+    LG_28_V2("LG DualCool / Inverter (28-bit LG2)", "AKB74955603, LG Inverter", 16, 30),
+    LG_28_V1("LG Tiêu chuẩn (28-bit LG1)", "LG dòng thường / đời cũ", 16, 30),
+    SAMSUNG_112("Samsung Inverter / WindFree (112-bit)", "DB93, AR09/AR12 WindFree", 16, 30),
+    TOSHIBA_72("Toshiba Inverter / RAS (72-bit)", "WH-UB03NJ, RAS-H10", 17, 30),
+    SHARP_104("Sharp Plasmacluster (104-bit)", "CRMC-A, AH-X9/X12 J-Tech", 16, 30),
+    HAIER_104("Haier / Aqua Chuẩn (104-bit)", "YR-M10, Aqua KCRV/QA", 16, 30),
+    HAIER_YRW02("Haier / Aqua Inverter Mới (112-bit)", "YR-W02, Aqua CleanCool", 16, 30),
+    SANYO_72("Sanyo / Aqua 72-bit", "RCS-4MVPS4E, Sanyo cổ điển", 16, 30),
+    CARRIER_64("Carrier / Toshiba OEM (64-bit)", "R11CG, Carrier 64-bit", 17, 30),
+    FUJITSU_128("Fujitsu / General (128-bit)", "AR-RAH, AR-REB, General", 16, 30),
+    HITACHI_224("Hitachi Inverter (224-bit)", "RAR-3U1, RAS-DX/EJ", 16, 32),
+    TRANSCOLD_24("Transcold / OEM Đảo cặp (48-bit)", "Điều hòa nội địa / OEM phổ thông", 18, 30)
 }
 
 enum class AcMode(val displayNameVi: String, val shortNameVi: String) {
@@ -234,7 +251,7 @@ data class AcState(
     val sleep: Boolean = false,
     val eco: Boolean = false,
     val ledDisplay: Boolean = true,
-    val timerHours: Int = 0 // 0 = off, 1..12 hours
+    val timerHours: Int = 0
 )
 
 data class RemoteProfile(

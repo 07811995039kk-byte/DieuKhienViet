@@ -23,6 +23,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.MoreVert
@@ -82,6 +84,7 @@ fun HomeScreen(
     onQuickPower: (SavedRemote) -> Unit,
     onQuickAcTempChange: (SavedRemote, AcState) -> Unit,
     onAddDevice: (DeviceCategory?) -> Unit,
+    onLaunchAutoScan: () -> Unit,
     onTogglePin: (String) -> Unit,
     onRenameRemote: (String, String, String) -> Unit,
     onDeleteRemote: (String) -> Unit,
@@ -161,6 +164,59 @@ fun HomeScreen(
             if (!uiState.lastTransmitBanner.isNullOrBlank()) {
                 item {
                     SignalStatusBanner(bannerText = uiState.lastTransmitBanner)
+                }
+            }
+
+            // 1-Tap Flagship Auto-Scan AC Hero Banner
+            item {
+                GlassCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onLaunchAutoScan),
+                    shape = RoundedCornerShape(22.dp),
+                    accentGlow = CoolCyan
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Brush.linearGradient(listOf(XiaomiBlue, CoolCyan))),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Bolt,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(25.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Quét tự động tìm mã điều hòa",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Thử lần lượt 29 giao thức (Casper, Mitsubishi, Daikin...) • Kêu bíp là bấm Dừng",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = ext.subtleText,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.Rounded.ChevronRight,
+                            contentDescription = null,
+                            tint = CoolCyan
+                        )
+                    }
                 }
             }
 

@@ -40,6 +40,94 @@ object IrDatabase {
     fun getAlternativeProfilesForBrand(category: DeviceCategory, brandName: String): List<RemoteProfile> =
         brands.firstOrNull { it.category == category && it.name == brandName }?.profiles.orEmpty()
 
+    /**
+     * Full ordered Auto-Scan AC queue covering ALL 29 HVAC protocols in Vietnam popularity order.
+     * If a brand is selected, that brand's protocols are scanned FIRST, then all remaining
+     * unique protocols so OEM-rebadged ACs (like Casper/Funiki/Nagakawa) are always found!
+     */
+    fun getAutoScanAcProfiles(preferredBrand: String? = null): List<RemoteProfile> {
+        val seenProtocols = LinkedHashSet<AcProtocolFamily>()
+        val result = ArrayList<RemoteProfile>(32)
+
+        if (!preferredBrand.isNullOrBlank()) {
+            val brandProfiles = getAlternativeProfilesForBrand(DeviceCategory.AC, preferredBrand)
+            for (p in brandProfiles) {
+                val proto = p.acProtocol ?: continue
+                if (seenProtocols.add(proto)) result.add(p)
+            }
+        }
+
+        // Remaining universal protocols in Vietnam market popularity order
+        val universalOrder = listOf(
+            AcProtocolFamily.ELECTRA_AUX_104,
+            AcProtocolFamily.COOLIX_24,
+            AcProtocolFamily.TCL_112,
+            AcProtocolFamily.MIDEA_48,
+            AcProtocolFamily.GREE_64,
+            AcProtocolFamily.DAIKIN_280,
+            AcProtocolFamily.PANASONIC_27,
+            AcProtocolFamily.LG_28_V2,
+            AcProtocolFamily.MITSUBISHI_HEAVY_152,
+            AcProtocolFamily.MITSUBISHI_HEAVY_88,
+            AcProtocolFamily.CHIGO_96,
+            AcProtocolFamily.SAMSUNG_112,
+            AcProtocolFamily.MITSUBISHI_144,
+            AcProtocolFamily.MITSUBISHI_112,
+            AcProtocolFamily.TOSHIBA_72,
+            AcProtocolFamily.SHARP_104,
+            AcProtocolFamily.KELON_48,
+            AcProtocolFamily.WHIRLPOOL_168,
+            AcProtocolFamily.HAIER_104,
+            AcProtocolFamily.HAIER_YRW02,
+            AcProtocolFamily.DAIKIN_152,
+            AcProtocolFamily.KELVINATOR_128,
+            AcProtocolFamily.LG_28_V1,
+            AcProtocolFamily.SANYO_72,
+            AcProtocolFamily.CARRIER_64,
+            AcProtocolFamily.FUJITSU_128,
+            AcProtocolFamily.HITACHI_224,
+            AcProtocolFamily.DAIKIN_160,
+            AcProtocolFamily.TRANSCOLD_24
+        )
+        universalOrder.forEachIndexed { idx, proto ->
+            if (seenProtocols.add(proto)) {
+                result.add(
+                    RemoteProfile(
+                        id = "ac_scan_${proto.name.lowercase()}",
+                        category = DeviceCategory.AC,
+                        brand = preferredBrand?.takeIf { it.isNotBlank() } ?: "Điều hòa Đa năng",
+                        modelLabelVi = proto.displayName,
+                        codeIndex = result.size + 1,
+                        acProtocol = proto,
+                        notesVi = "Remote tương thích: ${proto.remoteHintVi}"
+                    )
+                )
+            }
+        }
+        return result
+    }
+
+    /**
+     * Resolves a profile even for dynamically generated Auto-Scan profile IDs (`ac_scan_*`).
+     */
+    fun resolveProfile(profileId: String): RemoteProfile? {
+        profileIndex[profileId]?.let { return it }
+        if (profileId.startsWith("ac_scan_")) {
+            val protoName = profileId.removePrefix("ac_scan_").uppercase()
+            val proto = AcProtocolFamily.entries.firstOrNull { it.name == protoName } ?: return null
+            return RemoteProfile(
+                id = profileId,
+                category = DeviceCategory.AC,
+                brand = "Điều hòa Đa năng",
+                modelLabelVi = proto.displayName,
+                codeIndex = 1,
+                acProtocol = proto,
+                notesVi = "Remote tương thích: ${proto.remoteHintVi}"
+            )
+        }
+        return null
+    }
+
     fun totalBrandCount(): Int = brands.size
 
     fun totalProfileCount(): Int = profileIndex.size
@@ -48,148 +136,146 @@ object IrDatabase {
     // 1. ĐIỀU HÒA (AIR CONDITIONERS) — 30 HÃNG PHỔ BIẾN TẠI VIỆT NAM & QUỐC TẾ
     // =========================================================================
     private fun buildAcBrands(): List<BrandEntry> = listOf(
-        acBrand("Daikin", true, listOf("daikin", "arc433", "arc452", "arc470", "arc480"),
-            AcProtocolFamily.DAIKIN_280 to "Daikin Inverter / Chuẩn (ARC433/452/470)",
-            AcProtocolFamily.DAIKIN_152 to "Daikin Dòng mới (ARC480 / 152-bit)"
+        acBrand("Daikin", true, listOf("daikin", "arc433", "arc452", "arc470", "arc480", "arc423", "ftkc", "ftka", "ftkq"),
+            AcProtocolFamily.DAIKIN_280 to "Daikin Inverter / Chuẩn (Mã 1 - ARC433/452/470)",
+            AcProtocolFamily.DAIKIN_152 to "Daikin Dòng mới (Mã 2 - ARC480 / 152-bit)",
+            AcProtocolFamily.DAIKIN_160 to "Daikin Dòng cũ (Mã 3 - ARC423 / 160-bit)"
         ),
-        acBrand("Panasonic", true, listOf("pana", "panasonic", "nanoe"),
-            AcProtocolFamily.PANASONIC_27 to "Panasonic Inverter / Nanoe-G (DKE/NKE/RKR)",
-            AcProtocolFamily.COOLIX_24 to "Panasonic Dòng cũ / OEM"
+        acBrand("Panasonic", true, listOf("pana", "panasonic", "nanoe", "a75c", "dke", "nke", "rkr"),
+            AcProtocolFamily.PANASONIC_27 to "Panasonic Inverter / Nanoe-G (Mã 1 - DKE/NKE/RKR)",
+            AcProtocolFamily.COOLIX_24 to "Panasonic OEM Dự phòng (Mã 2)"
         ),
-        acBrand("LG", true, listOf("lg", "dualcool", "goldstar"),
-            AcProtocolFamily.LG_28_V2 to "LG DualCool / Inverter (Mã mới LG2)",
-            AcProtocolFamily.LG_28_V1 to "LG Tiêu chuẩn (Mã cũ LG1)"
+        acBrand("Casper", true, listOf("casper", "thai lan", "sc-09", "sc-12", "gc-09", "ic-09", "mc-09", "hc-09", "tc-09", "qc-09", "ykr", "rg57", "rg66", "18006644"),
+            AcProtocolFamily.ELECTRA_AUX_104 to "Casper Phổ thông / Inverter (Mã 1 - AUX/YKR-H/P/L)",
+            AcProtocolFamily.TCL_112 to "Casper Inverter Thái Lan (Mã 2 - TCL 112-bit)",
+            AcProtocolFamily.COOLIX_24 to "Casper Dòng RG57/RG66 (Mã 3 - Coolix 24-bit)",
+            AcProtocolFamily.MIDEA_48 to "Casper Midea Inverter (Mã 4 - Midea 48-bit)",
+            AcProtocolFamily.CHIGO_96 to "Casper OEM (Mã 5 - Chigo ZH/JT-03)",
+            AcProtocolFamily.KELON_48 to "Casper OEM (Mã 6 - Kelon 48-bit)",
+            AcProtocolFamily.WHIRLPOOL_168 to "Casper OEM (Mã 7 - Hisense/Whirlpool 168-bit)",
+            AcProtocolFamily.GREE_64 to "Casper OEM (Mã 8 - Gree 64-bit)",
+            AcProtocolFamily.KELVINATOR_128 to "Casper OEM (Mã 9 - Kelvinator 128-bit)"
         ),
-        acBrand("Casper", true, listOf("casper", "thai lan"),
-            AcProtocolFamily.COOLIX_24 to "Casper Phổ thông / Inverter (Mã 1 - Coolix)",
-            AcProtocolFamily.MIDEA_48 to "Casper Inverter đời mới (Mã 2 - Midea48)",
-            AcProtocolFamily.TCL_112 to "Casper Thái Lan (Mã 3 - TCL)",
-            AcProtocolFamily.GREE_64 to "Casper OEM (Mã 4 - Gree)"
+        acBrand("LG", true, listOf("lg", "dualcool", "goldstar", "akb"),
+            AcProtocolFamily.LG_28_V2 to "LG DualCool / Inverter (Mã 1 - LG2)",
+            AcProtocolFamily.LG_28_V1 to "LG Tiêu chuẩn (Mã 2 - LG1)"
         ),
-        acBrand("Samsung", true, listOf("samsung", "windfree", "sam sung"),
-            AcProtocolFamily.SAMSUNG_112 to "Samsung Digital Inverter / WindFree",
-            AcProtocolFamily.COOLIX_24 to "Samsung OEM Dự phòng"
+        acBrand("Samsung", true, listOf("samsung", "windfree", "sam sung", "db93", "ar09", "ar12"),
+            AcProtocolFamily.SAMSUNG_112 to "Samsung Digital Inverter / WindFree (Mã 1)",
+            AcProtocolFamily.COOLIX_24 to "Samsung OEM Dự phòng (Mã 2)"
         ),
         acBrand("Mitsubishi Heavy", true, listOf("mitsubishi heavy", "mitsubishi", "mhi", "heavy", "srk", "rla502", "rkx502", "mitsu"),
-            AcProtocolFamily.MITSUBISHI_HEAVY_152 to "Mitsubishi Heavy Inverter (Mã 1 - 152-bit SRK-ZM/ZS/YYP/RLA502)",
-            AcProtocolFamily.MITSUBISHI_HEAVY_88 to "Mitsubishi Heavy Inverter (Mã 2 - 88-bit SRK-ZJ/ZMP/YXP/RKX502)",
+            AcProtocolFamily.MITSUBISHI_HEAVY_152 to "Mitsubishi Heavy Inverter (Mã 1 - 152-bit SRK-ZM/ZS/YYP)",
+            AcProtocolFamily.MITSUBISHI_HEAVY_88 to "Mitsubishi Heavy Inverter (Mã 2 - 88-bit SRK-ZJ/ZMP/YXP)",
             AcProtocolFamily.MITSUBISHI_144 to "Mitsubishi Electric (Mã 3 - 144-bit dự phòng)",
             AcProtocolFamily.MITSUBISHI_112 to "Mitsubishi Electric (Mã 4 - 112-bit dự phòng)"
         ),
         acBrand("Mitsubishi Electric", true, listOf("mitsubishi", "mitsu", "mr slim", "msy", "msz"),
             AcProtocolFamily.MITSUBISHI_144 to "Mitsubishi Electric Mr.Slim (Mã 1 - 144-bit)",
             AcProtocolFamily.MITSUBISHI_112 to "Mitsubishi Electric Inverter MSY/MSZ (Mã 2 - 112-bit)",
-            AcProtocolFamily.MITSUBISHI_HEAVY_152 to "Mitsubishi Heavy 152-bit (Mã 3 - nếu máy là MHI)",
-            AcProtocolFamily.MITSUBISHI_HEAVY_88 to "Mitsubishi Heavy 88-bit (Mã 4 - nếu máy là MHI)"
+            AcProtocolFamily.MITSUBISHI_HEAVY_152 to "Mitsubishi Heavy 152-bit (Mã 3 - nếu là MHI)",
+            AcProtocolFamily.MITSUBISHI_HEAVY_88 to "Mitsubishi Heavy 88-bit (Mã 4 - nếu là MHI)"
         ),
-        acBrand("Gree", true, listOf("gree", "tosot"),
-            AcProtocolFamily.GREE_64 to "Gree YAN1F / YB1F (Chuẩn 64-bit)",
-            AcProtocolFamily.COOLIX_24 to "Gree OEM Dự phòng"
+        acBrand("Gree", true, listOf("gree", "tosot", "yan1f", "yb1f"),
+            AcProtocolFamily.GREE_64 to "Gree YAN1F / YB1F (Mã 1 - 64-bit)",
+            AcProtocolFamily.KELVINATOR_128 to "Gree Mở rộng (Mã 2 - 128-bit)",
+            AcProtocolFamily.ELECTRA_AUX_104 to "Gree OEM Dự phòng (Mã 3)"
         ),
-        acBrand("Midea", true, listOf("midea", "mideavietnam"),
-            AcProtocolFamily.COOLIX_24 to "Midea Phổ thông / Inverter (Mã 1 - Coolix)",
-            AcProtocolFamily.MIDEA_48 to "Midea RG56 / RG57 (Mã 2 - 48-bit)"
+        acBrand("Midea", true, listOf("midea", "mideavietnam", "rg57", "rg66", "msaf"),
+            AcProtocolFamily.COOLIX_24 to "Midea Phổ thông / Inverter (Mã 1 - Coolix 24-bit)",
+            AcProtocolFamily.MIDEA_48 to "Midea RG56 / RG66 (Mã 2 - 48-bit)",
+            AcProtocolFamily.ELECTRA_AUX_104 to "Midea OEM Dự phòng (Mã 3)"
         ),
-        acBrand("Toshiba", true, listOf("toshiba", "ras"),
-            AcProtocolFamily.TOSHIBA_72 to "Toshiba Inverter / RAS (72-bit)",
-            AcProtocolFamily.COOLIX_24 to "Toshiba OEM Dự phòng"
+        acBrand("Toshiba", true, listOf("toshiba", "ras", "wh-ub"),
+            AcProtocolFamily.TOSHIBA_72 to "Toshiba Inverter / RAS (Mã 1 - 72-bit)",
+            AcProtocolFamily.CARRIER_64 to "Toshiba / Carrier OEM (Mã 2 - 64-bit)",
+            AcProtocolFamily.COOLIX_24 to "Toshiba OEM Dự phòng (Mã 3)"
         ),
-        acBrand("Sharp", true, listOf("sharp", "plasmacluster"),
-            AcProtocolFamily.SHARP_104 to "Sharp Plasmacluster / J-Tech Inverter",
-            AcProtocolFamily.GREE_64 to "Sharp OEM Dự phòng"
+        acBrand("Sharp", true, listOf("sharp", "plasmacluster", "crmc", "ah-x"),
+            AcProtocolFamily.SHARP_104 to "Sharp Plasmacluster / J-Tech Inverter (Mã 1)",
+            AcProtocolFamily.GREE_64 to "Sharp OEM Dự phòng (Mã 2)"
         ),
-        acBrand("Aqua / Sanyo", true, listOf("aqua", "sanyo", "haier"),
-            AcProtocolFamily.HAIER_104 to "Aqua / Sanyo Inverter (Mã 1 - Haier)",
-            AcProtocolFamily.COOLIX_24 to "Aqua / Sanyo (Mã 2 - Coolix)",
-            AcProtocolFamily.MIDEA_48 to "Aqua / Sanyo (Mã 3 - Midea)"
+        acBrand("Aqua / Sanyo", true, listOf("aqua", "sanyo", "haier", "kcrv", "yr-w02"),
+            AcProtocolFamily.HAIER_YRW02 to "Aqua Inverter Đời mới (Mã 1 - YRW02 112-bit)",
+            AcProtocolFamily.HAIER_104 to "Aqua / Haier Chuẩn (Mã 2 - 104-bit)",
+            AcProtocolFamily.SANYO_72 to "Sanyo / Aqua Cổ điển (Mã 3 - 72-bit)",
+            AcProtocolFamily.COOLIX_24 to "Aqua OEM (Mã 4 - Coolix)"
         ),
-        acBrand("Funiki (Hòa Phát)", true, listOf("funiki", "hoa phat", "hoaphat"),
+        acBrand("Funiki (Hòa Phát)", true, listOf("funiki", "hoa phat", "hoaphat", "hsc", "hic"),
             AcProtocolFamily.COOLIX_24 to "Funiki Hòa Phát (Mã 1 - Coolix)",
-            AcProtocolFamily.MIDEA_48 to "Funiki Inverter (Mã 2 - Midea48)",
-            AcProtocolFamily.GREE_64 to "Funiki (Mã 3 - Gree)"
+            AcProtocolFamily.MIDEA_48 to "Funiki Inverter (Mã 2 - Midea 48-bit)",
+            AcProtocolFamily.ELECTRA_AUX_104 to "Funiki OEM (Mã 3 - AUX/Electra)",
+            AcProtocolFamily.CHIGO_96 to "Funiki OEM (Mã 4 - Chigo)",
+            AcProtocolFamily.GREE_64 to "Funiki OEM (Mã 5 - Gree)"
         ),
-        acBrand("Nagakawa", true, listOf("nagakawa", "naga"),
-            AcProtocolFamily.COOLIX_24 to "Nagakawa (Mã 1 - Coolix)",
-            AcProtocolFamily.TCL_112 to "Nagakawa Inverter (Mã 2 - TCL)",
-            AcProtocolFamily.MIDEA_48 to "Nagakawa (Mã 3 - Midea48)"
+        acBrand("Nagakawa", true, listOf("nagakawa", "naga", "nis", "ns-c"),
+            AcProtocolFamily.ELECTRA_AUX_104 to "Nagakawa (Mã 1 - AUX/Electra)",
+            AcProtocolFamily.COOLIX_24 to "Nagakawa (Mã 2 - Coolix)",
+            AcProtocolFamily.TCL_112 to "Nagakawa Inverter (Mã 3 - TCL)",
+            AcProtocolFamily.CHIGO_96 to "Nagakawa OEM (Mã 4 - Chigo)"
         ),
-        acBrand("Electrolux", true, listOf("electrolux", "elec"),
-            AcProtocolFamily.TCL_112 to "Electrolux Inverter (Mã 1 - TCL)",
-            AcProtocolFamily.COOLIX_24 to "Electrolux (Mã 2 - Coolix)",
-            AcProtocolFamily.GREE_64 to "Electrolux (Mã 3 - Gree)"
+        acBrand("Electrolux", true, listOf("electrolux", "elec", "esv", "eacm"),
+            AcProtocolFamily.ELECTRA_AUX_104 to "Electrolux YKR-H (Mã 1 - AUX/Electra)",
+            AcProtocolFamily.TCL_112 to "Electrolux Inverter (Mã 2 - TCL 112-bit)",
+            AcProtocolFamily.COOLIX_24 to "Electrolux (Mã 3 - Coolix)",
+            AcProtocolFamily.GREE_64 to "Electrolux (Mã 4 - Gree)"
         ),
-        acBrand("Comfee", true, listOf("comfee"),
+        acBrand("Comfee", true, listOf("comfee", "cfs"),
             AcProtocolFamily.COOLIX_24 to "Comfee Inverter (Mã 1 - Coolix)",
-            AcProtocolFamily.MIDEA_48 to "Comfee (Mã 2 - Midea48)"
+            AcProtocolFamily.MIDEA_48 to "Comfee (Mã 2 - Midea 48-bit)"
         ),
-        acBrand("TCL", true, listOf("tcl"),
+        acBrand("TCL", true, listOf("tcl", "tac", "gykq"),
             AcProtocolFamily.TCL_112 to "TCL Inverter (Mã 1 - 112-bit)",
-            AcProtocolFamily.COOLIX_24 to "TCL (Mã 2 - Coolix)"
+            AcProtocolFamily.ELECTRA_AUX_104 to "TCL OEM (Mã 2 - Electra/AUX)",
+            AcProtocolFamily.COOLIX_24 to "TCL (Mã 3 - Coolix)"
         ),
-        acBrand("Sumikura", true, listOf("sumikura", "sk"),
-            AcProtocolFamily.COOLIX_24 to "Sumikura (Mã 1 - Coolix)",
-            AcProtocolFamily.GREE_64 to "Sumikura (Mã 2 - Gree)",
-            AcProtocolFamily.TCL_112 to "Sumikura (Mã 3 - TCL)"
+        acBrand("Sumikura", true, listOf("sumikura", "sk", "aps"),
+            AcProtocolFamily.ELECTRA_AUX_104 to "Sumikura (Mã 1 - AUX/Electra)",
+            AcProtocolFamily.COOLIX_24 to "Sumikura (Mã 2 - Coolix)",
+            AcProtocolFamily.CHIGO_96 to "Sumikura (Mã 3 - Chigo)",
+            AcProtocolFamily.GREE_64 to "Sumikura (Mã 4 - Gree)",
+            AcProtocolFamily.TCL_112 to "Sumikura (Mã 5 - TCL)"
         ),
-        acBrand("Reetech", true, listOf("reetech", "ree"),
-            AcProtocolFamily.COOLIX_24 to "Reetech (Mã 1 - Coolix)",
-            AcProtocolFamily.TCL_112 to "Reetech (Mã 2 - TCL)",
-            AcProtocolFamily.MIDEA_48 to "Reetech (Mã 3 - Midea48)"
+        acBrand("Reetech", true, listOf("reetech", "ree", "rtv"),
+            AcProtocolFamily.ELECTRA_AUX_104 to "Reetech (Mã 1 - AUX/Electra)",
+            AcProtocolFamily.COOLIX_24 to "Reetech (Mã 2 - Coolix)",
+            AcProtocolFamily.TCL_112 to "Reetech (Mã 3 - TCL)",
+            AcProtocolFamily.CHIGO_96 to "Reetech (Mã 4 - Chigo)"
         ),
-        acBrand("Carrier", false, listOf("carrier"),
-            AcProtocolFamily.COOLIX_24 to "Carrier (Mã 1 - Coolix)",
-            AcProtocolFamily.TOSHIBA_72 to "Carrier Toshiba (Mã 2 - 72-bit)",
-            AcProtocolFamily.MIDEA_48 to "Carrier (Mã 3 - Midea48)"
+        acBrand("Carrier", false, listOf("carrier", "r11cg"),
+            AcProtocolFamily.CARRIER_64 to "Carrier 64-bit (Mã 1)",
+            AcProtocolFamily.COOLIX_24 to "Carrier Midea (Mã 2 - Coolix)",
+            AcProtocolFamily.TOSHIBA_72 to "Carrier Toshiba (Mã 3 - 72-bit)"
         ),
-        acBrand("Haier", false, listOf("haier"),
-            AcProtocolFamily.HAIER_104 to "Haier Chuẩn (104-bit)",
-            AcProtocolFamily.COOLIX_24 to "Haier OEM (Coolix)"
+        acBrand("Haier", false, listOf("haier", "yr-w02"),
+            AcProtocolFamily.HAIER_YRW02 to "Haier YRW02 (Mã 1 - 112-bit)",
+            AcProtocolFamily.HAIER_104 to "Haier Chuẩn (Mã 2 - 104-bit)",
+            AcProtocolFamily.COOLIX_24 to "Haier OEM (Mã 3)"
         ),
-        acBrand("Fujitsu / General", false, listOf("fujitsu", "general", "fujitsu general"),
+        acBrand("Fujitsu / General", false, listOf("fujitsu", "general", "fujitsu general", "ar-rah"),
             AcProtocolFamily.FUJITSU_128 to "Fujitsu / General (128-bit)"
         ),
-        acBrand("Hitachi", false, listOf("hitachi"),
-            AcProtocolFamily.FUJITSU_128 to "Hitachi (Mã 1)",
-            AcProtocolFamily.COOLIX_24 to "Hitachi (Mã 2 - Coolix)"
+        acBrand("Hitachi", false, listOf("hitachi", "rar-3u1"),
+            AcProtocolFamily.HITACHI_224 to "Hitachi Inverter (Mã 1 - 224-bit)",
+            AcProtocolFamily.FUJITSU_128 to "Hitachi (Mã 2 - 128-bit)",
+            AcProtocolFamily.COOLIX_24 to "Hitachi OEM (Mã 3)"
         ),
-        acBrand("Beko", false, listOf("beko"),
-            AcProtocolFamily.COOLIX_24 to "Beko (Mã 1 - Coolix)",
-            AcProtocolFamily.MIDEA_48 to "Beko (Mã 2 - Midea48)"
+        acBrand("Hisense / Kelon / Whirlpool", true, listOf("hisense", "kelon", "whirlpool", "dg11j1"),
+            AcProtocolFamily.WHIRLPOOL_168 to "Hisense / Whirlpool 168-bit (Mã 1 - DG11J1)",
+            AcProtocolFamily.KELON_48 to "Kelon / Hisense 48-bit (Mã 2)",
+            AcProtocolFamily.GREE_64 to "Hisense OEM (Mã 3 - Gree)",
+            AcProtocolFamily.TCL_112 to "Hisense OEM (Mã 4 - TCL)"
         ),
-        acBrand("Kangaroo", false, listOf("kangaroo"),
-            AcProtocolFamily.COOLIX_24 to "Kangaroo (Mã 1 - Coolix)",
-            AcProtocolFamily.TCL_112 to "Kangaroo (Mã 2 - TCL)"
+        acBrand("AUX / Chigo / Beko / Kangaroo / Sunhouse", true, listOf("aux", "chigo", "beko", "kangaroo", "sunhouse", "asanzo", "dairry", "korihome", "daikiosan", "ykr"),
+            AcProtocolFamily.ELECTRA_AUX_104 to "AUX / OEM Phổ thông (Mã 1 - Electra/AUX)",
+            AcProtocolFamily.CHIGO_96 to "Chigo / OEM Phổ thông (Mã 2 - Chigo 96-bit)",
+            AcProtocolFamily.COOLIX_24 to "OEM Phổ thông (Mã 3 - Coolix/Midea)",
+            AcProtocolFamily.TCL_112 to "OEM Phổ thông (Mã 4 - TCL 112-bit)",
+            AcProtocolFamily.GREE_64 to "OEM Phổ thông (Mã 5 - Gree 64-bit)",
+            AcProtocolFamily.TRANSCOLD_24 to "OEM Nội địa (Mã 6 - Transcold)"
         ),
-        acBrand("Sunhouse", false, listOf("sunhouse"),
-            AcProtocolFamily.COOLIX_24 to "Sunhouse (Mã 1 - Coolix)",
-            AcProtocolFamily.GREE_64 to "Sunhouse (Mã 2 - Gree)"
-        ),
-        acBrand("Asanzo", false, listOf("asanzo"),
-            AcProtocolFamily.COOLIX_24 to "Asanzo (Mã 1 - Coolix)",
-            AcProtocolFamily.TCL_112 to "Asanzo (Mã 2 - TCL)"
-        ),
-        acBrand("Hisense", false, listOf("hisense"),
-            AcProtocolFamily.GREE_64 to "Hisense (Mã 1 - Gree)",
-            AcProtocolFamily.COOLIX_24 to "Hisense (Mã 2 - Coolix)",
-            AcProtocolFamily.TCL_112 to "Hisense (Mã 3 - TCL)"
-        ),
-        acBrand("Aux / Dairry / Korihome", false, listOf("aux", "dairry", "korihome", "daikiosan"),
-            AcProtocolFamily.COOLIX_24 to "Dòng OEM Phổ thông (Mã 1 - Coolix)",
-            AcProtocolFamily.TCL_112 to "Dòng OEM Phổ thông (Mã 2 - TCL)",
-            AcProtocolFamily.GREE_64 to "Dòng OEM Phổ thông (Mã 3 - Gree)",
-            AcProtocolFamily.MIDEA_48 to "Dòng OEM Phổ thông (Mã 4 - Midea48)"
-        ),
-        acBrand("Điều hòa Đa năng (Tất cả hãng)", true, listOf("universal", "da nang", "khac"),
-            AcProtocolFamily.COOLIX_24 to "Bộ mã Đa năng 1 (Coolix/Midea/Casper)",
-            AcProtocolFamily.GREE_64 to "Bộ mã Đa năng 2 (Gree)",
-            AcProtocolFamily.DAIKIN_280 to "Bộ mã Đa năng 3 (Daikin)",
-            AcProtocolFamily.PANASONIC_27 to "Bộ mã Đa năng 4 (Panasonic)",
-            AcProtocolFamily.MITSUBISHI_HEAVY_152 to "Bộ mã Đa năng 5 (Mitsubishi Heavy 152-bit)",
-            AcProtocolFamily.MITSUBISHI_HEAVY_88 to "Bộ mã Đa năng 6 (Mitsubishi Heavy 88-bit)",
-            AcProtocolFamily.LG_28_V2 to "Bộ mã Đa năng 7 (LG DualCool)",
-            AcProtocolFamily.TCL_112 to "Bộ mã Đa năng 8 (TCL/Electrolux)",
-            AcProtocolFamily.MITSUBISHI_144 to "Bộ mã Đa năng 9 (Mitsubishi Electric)",
-            AcProtocolFamily.TOSHIBA_72 to "Bộ mã Đa năng 10 (Toshiba)"
+        acBrand("Điều hòa Đa năng (Tất cả 29 giao thức)", true, listOf("universal", "da nang", "tat ca", "auto", "khac"),
+            *AcProtocolFamily.entries.mapIndexed { i, p -> p to "Mã ${i + 1}: ${p.displayName}" }.toTypedArray()
         )
     )
 
@@ -213,7 +299,7 @@ object IrDatabase {
                     modelLabelVi = label,
                     codeIndex = idx + 1,
                     acProtocol = proto,
-                    notesVi = "Giao thức ${proto.displayName} (${proto.minTemp}°C–${proto.maxTemp}°C)"
+                    notesVi = "${proto.displayName} (${proto.minTemp}°–${proto.maxTemp}°C) • Remote: ${proto.remoteHintVi}"
                 )
             }
         )

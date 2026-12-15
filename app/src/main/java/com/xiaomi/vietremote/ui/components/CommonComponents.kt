@@ -25,7 +25,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.rounded.AcUnit
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material.icons.rounded.Air
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Lightbulb
@@ -317,7 +323,8 @@ fun ProfileSwitcherSheet(
     currentProfileId: String,
     profiles: List<RemoteProfile>,
     onSelectProfile: (RemoteProfile) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onLaunchAutoScan: (() -> Unit)? = null
 ) {
     val ext = LocalExtendedColors.current
     ModalBottomSheet(
@@ -335,58 +342,84 @@ fun ProfileSwitcherSheet(
                 style = MaterialTheme.typography.titleLarge
             )
             Text(
-                text = "Nếu thiết bị chưa phản hồi, chọn nhanh bộ mã khác dưới đây rồi bấm thử nút Nguồn ngay.",
+                text = "Chọn nhanh bộ mã khác (${profiles.size} mã khả dụng) hoặc dùng Quét Tự Động để dò tiếng bíp.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = ext.subtleText
             )
-            Spacer(modifier = Modifier.height(4.dp))
-            profiles.forEach { profile ->
-                val selected = profile.id == currentProfileId
-                Surface(
+            if (onLaunchAutoScan != null) {
+                Button(
+                    onClick = {
+                        onDismiss()
+                        onLaunchAutoScan()
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .clickable { onSelectProfile(profile) },
-                    shape = RoundedCornerShape(18.dp),
-                    color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f) else ext.cardElevated,
-                    border = BorderStroke(
-                        1.dp,
-                        if (selected) MaterialTheme.colorScheme.primary else ext.glassBorder
+                        .height(50.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = CoolCyan,
+                        contentColor = Color(0xFF06131F)
                     )
                 ) {
-                    Row(
+                    Icon(Icons.Rounded.Bolt, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Quét tự động tìm mã phù hợp", fontWeight = FontWeight.Bold)
+                }
+            }
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 400.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(profiles, key = { it.id }) { profile ->
+                    val selected = profile.id == currentProfileId
+                    Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .clip(RoundedCornerShape(18.dp))
+                            .clickable { onSelectProfile(profile) },
+                        shape = RoundedCornerShape(18.dp),
+                        color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f) else ext.cardElevated,
+                        border = BorderStroke(
+                            1.dp,
+                            if (selected) MaterialTheme.colorScheme.primary else ext.glassBorder
+                        )
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = profile.modelLabelVi,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                            )
-                            if (profile.notesVi.isNotBlank()) {
-                                Spacer(modifier = Modifier.height(2.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = profile.notesVi,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = ext.subtleText
+                                    text = profile.modelLabelVi,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                )
+                                if (profile.notesVi.isNotBlank()) {
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = profile.notesVi,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = ext.subtleText
+                                    )
+                                }
+                            }
+                            if (selected) {
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Icon(
+                                    imageVector = Icons.Rounded.CheckCircle,
+                                    contentDescription = "Đang chọn",
+                                    tint = MaterialTheme.colorScheme.primary
                                 )
                             }
-                        }
-                        if (selected) {
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Icon(
-                                imageVector = Icons.Rounded.CheckCircle,
-                                contentDescription = "Đang chọn",
-                                tint = MaterialTheme.colorScheme.primary
-                            )
                         }
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(20.dp))
         }
     }
 }

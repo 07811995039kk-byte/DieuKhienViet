@@ -28,12 +28,15 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
@@ -103,6 +106,7 @@ fun AddDeviceWizardScreen(
     onTestButton: (String, RemoteButton) -> Unit,
     onSavePairedRemote: (RemoteProfile, String, String) -> Unit,
     onOpenDiyLab: () -> Unit,
+    onLaunchAutoScan: (String?) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val ext = LocalExtendedColors.current
@@ -258,7 +262,7 @@ fun AddDeviceWizardScreen(
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        placeholder = { Text("Tìm hãng (vd: Mitsubishi Heavy, Daikin, Casper...)") },
+                        placeholder = { Text("Tìm hãng hoặc mã remote (Casper, YKR-H, RG57...)") },
                         leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                         trailingIcon = {
                             if (searchQuery.isNotEmpty()) {
@@ -271,6 +275,30 @@ fun AddDeviceWizardScreen(
                         shape = RoundedCornerShape(18.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
+
+                    if (selectedCategory == DeviceCategory.AC) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Button(
+                            onClick = { onLaunchAutoScan(null) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = CoolCyan,
+                                contentColor = Color(0xFF06131F)
+                            )
+                        ) {
+                            Icon(Icons.Rounded.Bolt, contentDescription = null, modifier = Modifier.size(19.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Bật Quét Tự Động (29 giao thức)",
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
 
                     if (searchQuery.isBlank() && popularBrands.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(10.dp))
@@ -439,182 +467,225 @@ fun AddDeviceWizardScreen(
                         label = "radar_alpha"
                     )
 
-                    GlassCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        accentGlow = CoolCyan
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(bottom = 104.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(20.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        if (activeProfile.category == DeviceCategory.AC) {
+                            Button(
+                                onClick = { onLaunchAutoScan(selectedBrand?.name) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp),
+                                shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = CoolCyan,
+                                    contentColor = Color(0xFF06131F)
+                                )
+                            ) {
+                                Icon(Icons.Rounded.Bolt, contentDescription = null, modifier = Modifier.size(19.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Bật Quét Tự Động cho ${selectedBrand!!.name}", fontWeight = FontWeight.Bold)
+                            }
+                            Spacer(modifier = Modifier.height(12.dp))
+                        }
+
+                        GlassCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            accentGlow = CoolCyan
                         ) {
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = CoolCyan.copy(alpha = 0.16f),
-                                border = BorderStroke(1.dp, CoolCyan.copy(alpha = 0.4f))
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(20.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Text(
-                                    text = "Bộ mã ${safeIdx + 1} / ${profiles.size}",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = CoolCyan,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp)
-                                )
-                            }
-
-                            Text(
-                                text = activeProfile.modelLabelVi,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                textAlign = TextAlign.Center
-                            )
-
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(Icons.Rounded.Sensors, contentDescription = null, tint = CoolCyan, modifier = Modifier.size(18.dp))
-                                Text(
-                                    text = "Hướng cụm camera Xiaomi 14 về thiết bị và bấm thử",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = ext.subtleText
-                                )
-                            }
-
-                            // Giant animated Radar Power Test Dome
-                            Box(
-                                modifier = Modifier.size(156.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(120.dp)
-                                        .scale(radarScale)
-                                        .alpha(radarAlpha)
-                                        .border(2.dp, PowerCoral, CircleShape)
-                                )
                                 Surface(
-                                    onClick = {
-                                        if (activeProfile.category == DeviceCategory.AC) {
-                                            onTestAcProfile(activeProfile, true)
-                                        } else {
-                                            val testBtn = activeProfile.buttons.firstOrNull {
-                                                it.role == RemoteButtonRole.POWER || it.role == RemoteButtonRole.SHUTTER
-                                            } ?: activeProfile.buttons.firstOrNull()
-                                            if (testBtn != null) onTestButton(activeProfile.brand, testBtn)
-                                        }
-                                    },
-                                    shape = CircleShape,
-                                    color = PowerCoral,
-                                    contentColor = Color.White,
-                                    shadowElevation = 10.dp,
-                                    border = BorderStroke(2.dp, Color.White.copy(alpha = 0.35f)),
-                                    modifier = Modifier.size(116.dp)
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = CoolCyan.copy(alpha = 0.16f),
+                                    border = BorderStroke(1.dp, CoolCyan.copy(alpha = 0.4f))
                                 ) {
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.Center
+                                    Text(
+                                        text = "Bộ mã ${safeIdx + 1} / ${profiles.size}",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = CoolCyan,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp)
+                                    )
+                                }
+
+                                Text(
+                                    text = activeProfile.modelLabelVi,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center
+                                )
+
+                                activeProfile.acProtocol?.remoteHintVi?.takeIf { it.isNotBlank() }?.let { hint ->
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = ext.pillBackground,
+                                        border = BorderStroke(1.dp, ext.glassBorder)
                                     ) {
-                                        Icon(Icons.Rounded.PowerSettingsNew, contentDescription = "Bấm thử", modifier = Modifier.size(44.dp))
                                         Text(
-                                            text = if (activeProfile.category == DeviceCategory.AC) "Thử BẬT" else "Bấm thử",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.Bold
+                                            text = "Remote tương thích: $hint",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = ext.subtleText,
+                                            textAlign = TextAlign.Center,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                                         )
                                     }
                                 }
-                            }
 
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                if (activeProfile.category == DeviceCategory.AC) {
-                                    OutlinedButton(
-                                        onClick = { onTestAcProfile(activeProfile, false) },
-                                        modifier = Modifier.weight(1f),
-                                        shape = RoundedCornerShape(14.dp)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(Icons.Rounded.Sensors, contentDescription = null, tint = CoolCyan, modifier = Modifier.size(18.dp))
+                                    Text(
+                                        text = "Hướng cụm camera Xiaomi 14 về thiết bị và bấm thử",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = ext.subtleText
+                                    )
+                                }
+
+                                // Giant animated Radar Power Test Dome
+                                Box(
+                                    modifier = Modifier.size(152.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(116.dp)
+                                            .scale(radarScale)
+                                            .alpha(radarAlpha)
+                                            .border(2.dp, PowerCoral, CircleShape)
+                                    )
+                                    Surface(
+                                        onClick = {
+                                            if (activeProfile.category == DeviceCategory.AC) {
+                                                onTestAcProfile(activeProfile, true)
+                                            } else {
+                                                val testBtn = activeProfile.buttons.firstOrNull {
+                                                    it.role == RemoteButtonRole.POWER || it.role == RemoteButtonRole.SHUTTER
+                                                } ?: activeProfile.buttons.firstOrNull()
+                                                if (testBtn != null) onTestButton(activeProfile.brand, testBtn)
+                                            }
+                                        },
+                                        shape = CircleShape,
+                                        color = PowerCoral,
+                                        contentColor = Color.White,
+                                        shadowElevation = 10.dp,
+                                        border = BorderStroke(2.dp, Color.White.copy(alpha = 0.35f)),
+                                        modifier = Modifier.size(112.dp)
                                     ) {
-                                        Text("Thử TẮT điều hòa")
-                                    }
-                                } else {
-                                    val volBtn = activeProfile.buttons.firstOrNull { it.role == RemoteButtonRole.VOL_UP }
-                                    val muteBtn = activeProfile.buttons.firstOrNull { it.role == RemoteButtonRole.MUTE }
-                                    if (volBtn != null) {
-                                        OutlinedButton(
-                                            onClick = { onTestButton(activeProfile.brand, volBtn) },
-                                            modifier = Modifier.weight(1f),
-                                            shape = RoundedCornerShape(14.dp)
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.Center
                                         ) {
-                                            Icon(Icons.AutoMirrored.Rounded.VolumeUp, contentDescription = null, modifier = Modifier.size(18.dp))
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text("Âm lượng +")
-                                        }
-                                    }
-                                    if (muteBtn != null) {
-                                        OutlinedButton(
-                                            onClick = { onTestButton(activeProfile.brand, muteBtn) },
-                                            modifier = Modifier.weight(1f),
-                                            shape = RoundedCornerShape(14.dp)
-                                        ) {
-                                            Icon(Icons.AutoMirrored.Rounded.VolumeOff, contentDescription = null, modifier = Modifier.size(18.dp))
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text("Tắt tiếng")
+                                            Icon(Icons.Rounded.PowerSettingsNew, contentDescription = "Bấm thử", modifier = Modifier.size(42.dp))
+                                            Text(
+                                                text = if (activeProfile.category == DeviceCategory.AC) "Thử BẬT" else "Bấm thử",
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.Bold
+                                            )
                                         }
                                     }
                                 }
-                            }
 
-                            if (activeProfile.notesVi.isNotBlank()) {
-                                Text(
-                                    text = activeProfile.notesVi,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = ext.subtleText,
-                                    textAlign = TextAlign.Center
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    if (activeProfile.category == DeviceCategory.AC) {
+                                        OutlinedButton(
+                                            onClick = { onTestAcProfile(activeProfile, false) },
+                                            modifier = Modifier.weight(1f),
+                                            shape = RoundedCornerShape(14.dp)
+                                        ) {
+                                            Text("Thử TẮT điều hòa")
+                                        }
+                                    } else {
+                                        val volBtn = activeProfile.buttons.firstOrNull { it.role == RemoteButtonRole.VOL_UP }
+                                        val muteBtn = activeProfile.buttons.firstOrNull { it.role == RemoteButtonRole.MUTE }
+                                        if (volBtn != null) {
+                                            OutlinedButton(
+                                                onClick = { onTestButton(activeProfile.brand, volBtn) },
+                                                modifier = Modifier.weight(1f),
+                                                shape = RoundedCornerShape(14.dp)
+                                            ) {
+                                                Icon(Icons.AutoMirrored.Rounded.VolumeUp, contentDescription = null, modifier = Modifier.size(18.dp))
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text("Âm lượng +")
+                                            }
+                                        }
+                                        if (muteBtn != null) {
+                                            OutlinedButton(
+                                                onClick = { onTestButton(activeProfile.brand, muteBtn) },
+                                                modifier = Modifier.weight(1f),
+                                                shape = RoundedCornerShape(14.dp)
+                                            ) {
+                                                Icon(Icons.AutoMirrored.Rounded.VolumeOff, contentDescription = null, modifier = Modifier.size(18.dp))
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text("Tắt tiếng")
+                                            }
+                                        }
+                                    }
+                                }
+
+                                if (activeProfile.notesVi.isNotBlank()) {
+                                    Text(
+                                        text = activeProfile.notesVi,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = ext.subtleText,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
                             }
                         }
-                    }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(14.dp))
 
-                    Text(
-                        text = "Thiết bị có kêu bíp / bật / phản hồi không?",
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.fillMaxWidth(),
-                        textAlign = TextAlign.Center
-                    )
+                        Text(
+                            text = "Thiết bị có kêu bíp / bật / phản hồi không?",
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = TextAlign.Center
+                        )
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        if (profiles.size > 1) {
-                            OutlinedButton(
-                                onClick = { profileIdx = (safeIdx + 1) % profiles.size },
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            if (profiles.size > 1) {
+                                OutlinedButton(
+                                    onClick = { profileIdx = (safeIdx + 1) % profiles.size },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(54.dp),
+                                    shape = RoundedCornerShape(16.dp)
+                                ) {
+                                    Text("Chưa, mã tiếp")
+                                }
+                            }
+                            Button(
+                                onClick = { confirmingSave = true },
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(54.dp),
-                                shape = RoundedCornerShape(16.dp)
+                                shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = MintGreen, contentColor = Color.White)
                             ) {
-                                Text("Chưa, thử mã tiếp")
+                                Icon(Icons.Rounded.Check, contentDescription = null)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Có! Lưu ngay", fontWeight = FontWeight.Bold)
                             }
-                        }
-                        Button(
-                            onClick = { confirmingSave = true },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(54.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = MintGreen, contentColor = Color.White)
-                        ) {
-                            Icon(Icons.Rounded.Check, contentDescription = null)
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Có! Lưu ngay", fontWeight = FontWeight.Bold)
                         }
                     }
                 }
