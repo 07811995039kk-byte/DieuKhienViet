@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- IR waves radiating upward -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:pathData="M40,34 C44,28 64,28 68,34" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:strokeAlpha="0.7"
+        android:pathData="M33,27 C40,18 68,18 75,27" />
+    <!-- Remote controller body -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M40,40 L68,40 A8,8 0 0,1 76,48 L76,76 A8,8 0 0,1 68,84 L40,84 A8,8 0 0,1 32,76 L32,48 A8,8 0 0,1 40,40 Z" />
+    <!-- Power button circle -->
+    <path
+        android:fillColor="#FF4D4F"
+        android:pathData="M54,48 A6,6 0 1,0 54,60 A6,6 0 1,0 54,48 Z" />
+    <!-- Control dots -->
+    <path
+        android:fillColor="#0D84FF"
+        android:pathData="M43,66 A3.5,3.5 0 1,0 43,73 A3.5,3.5 0 1,0 43,66 Z" />
+    <path
+        android:fillColor="#0D84FF"
+        android:pathData="M54,66 A3.5,3.5 0 1,0 54,73 A3.5,3.5 0 1,0 54,66 Z" />
+    <path
+        android:fillColor="#0D84FF"
+        android:pathData="M65,66 A3.5,3.5 0 1,0 65,73 A3.5,3.5 0 1,0 65,66 Z" />
+</vector>

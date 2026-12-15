@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Quyền phát tia hồng ngoại trên Xiaomi 14 (HyperOS / Android 14 & 15) -->
+    <uses-permission android:name="android.permission.TRANSMIT_IR" />
+    <!-- Rung phản hồi xúc giác khi bấm nút điều khiển -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <!-- required="false" cho phép mở chế độ Demo trên máy không có mắt IR -->
+    <uses-feature
+        android:name="android.hardware.consumerir"
+        android:required="false" />
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.VietRemote">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+    </application>
+</manifest>
