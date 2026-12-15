@@ -34,7 +34,10 @@ object AcProtocolEncoder {
             AcProtocolFamily.LG_28_V2 -> encodeLg28(safeState, isV2 = true, isPowerOnTransition = isPowerCommand && safeState.power)
             AcProtocolFamily.LG_28_V1 -> encodeLg28(safeState, isV2 = false, isPowerOnTransition = isPowerCommand && safeState.power)
             AcProtocolFamily.SAMSUNG_112 -> encodeSamsung112(safeState)
+            AcProtocolFamily.MITSUBISHI_HEAVY_152 -> encodeMitsubishiHeavy152(safeState)
+            AcProtocolFamily.MITSUBISHI_HEAVY_88 -> encodeMitsubishiHeavy88(safeState)
             AcProtocolFamily.MITSUBISHI_144 -> encodeMitsubishi144(safeState)
+            AcProtocolFamily.MITSUBISHI_112 -> encodeMitsubishi112(safeState)
             AcProtocolFamily.TOSHIBA_72 -> encodeToshiba72(safeState)
             AcProtocolFamily.SHARP_104 -> encodeSharp104(safeState)
             AcProtocolFamily.TCL_112 -> encodeTcl112(safeState)
@@ -524,7 +527,121 @@ object AcProtocolEncoder {
     }
 
     // -------------------------------------------------------------------------
-    // 9. MITSUBISHI ELECTRIC AC 144-bit (18 bytes, sent 2x) @ 38 kHz
+    // 9A. MITSUBISHI HEAVY INDUSTRIES 152-bit (19 bytes) @ 38 kHz
+    //     SRK-ZM / SRK-ZS / SRK-YL / SRK-YYP / RLA502A700B
+    //     IRremoteESP8266 exact layout: Sig {AD,51,3C,E5,1A}, OneSpace=420, ZeroSpace=1220, LSB-first
+    //     Bytes 5..18 are alternating inverted byte pairs: raw[6]=~raw[5], raw[8]=~raw[7], ...
+    // -------------------------------------------------------------------------
+    fun encodeMitsubishiHeavy152(state: AcState): EncodedIrFrame {
+        val b = IntArray(19)
+        b[0] = 0xAD
+        b[1] = 0x51
+        b[2] = 0x3C
+        b[3] = 0xE5
+        b[4] = 0x1A
+
+        val modeBits = when (state.mode) {
+            AcMode.AUTO -> 0
+            AcMode.COOL -> 1
+            AcMode.DRY -> 2
+            AcMode.FAN -> 3
+            AcMode.HEAT -> 4
+        }
+        val powerBit = if (state.power) 1 else 0
+        b[5] = (modeBits and 0x07) or (powerBit shl 3)
+        b[6] = b[5].inv() and 0xFF
+
+        val tempNib = (state.temperatureC.coerceIn(17, 31) - 17) and 0x0F
+        b[7] = tempNib
+        b[8] = b[7].inv() and 0xFF
+
+        val fanNib = when {
+            state.turbo -> 0x8
+            state.eco -> 0x6
+            state.fanSpeed == AcFanSpeed.AUTO -> 0x0
+            state.fanSpeed == AcFanSpeed.QUIET || state.fanSpeed == AcFanSpeed.LOW -> 0x1
+            state.fanSpeed == AcFanSpeed.MEDIUM -> 0x2
+            else -> 0x3
+        }
+        b[9] = fanNib and 0x0F
+        b[10] = b[9].inv() and 0xFF
+
+        val swingVBits = if (state.swingVertical) 0 else 6 // 0=Auto, 6=Off
+        b[11] = (swingVBits and 0x07) shl 5
+        b[12] = b[11].inv() and 0xFF
+
+        val swingHBits = if (state.swingHorizontal) 0 else 8 // 0=Auto, 8=Off
+        b[13] = swingHBits and 0x0F
+        b[14] = b[13].inv() and 0xFF
+
+        val nightBit = if (state.sleep) 0x40 else 0x00
+        val silentBit = if (state.fanSpeed == AcFanSpeed.QUIET) 0x80 else 0x00
+        b[15] = nightBit or silentBit
+        b[16] = b[15].inv() and 0xFF
+
+        b[17] = 0x80
+        b[18] = b[17].inv() and 0xFF
+
+        val out = ArrayList<Int>(320)
+        // Mitsubishi Heavy uses inverted logical space lengths in IRremoteESP8266:
+        // Bit '1' = 420us space, Bit '0' = 1220us space, LSB-first!
+        emitPdmSectionLsb(out, b, hdrMark = 3140, hdrSpace = 1630, bitMark = 370, oneSpace = 420, zeroSpace = 1220)
+        return EncodedIrFrame(38000, out.toIntArray(), "MHI-152 ${stateSummary(state)} B5=0x${b[5].toHex2()} B7=0x${b[7].toHex2()}")
+    }
+
+    // -------------------------------------------------------------------------
+    // 9B. MITSUBISHI HEAVY INDUSTRIES 88-bit (11 bytes) @ 38 kHz
+    //     SRK-ZJ / SRK-ZMP / SRK-YXP / SRK-CRS / RKX502A001C
+    //     IRremoteESP8266 exact layout: Sig {AD,51,3C,D9,26}, OneSpace=420, ZeroSpace=1220, LSB-first
+    //     Bytes 5..10 are alternating inverted byte pairs: raw[6]=~raw[5], raw[8]=~raw[7], raw[10]=~raw[9]
+    // -------------------------------------------------------------------------
+    fun encodeMitsubishiHeavy88(state: AcState): EncodedIrFrame {
+        val b = IntArray(11)
+        b[0] = 0xAD
+        b[1] = 0x51
+        b[2] = 0x3C
+        b[3] = 0xD9
+        b[4] = 0x26
+
+        // Byte 5: bit1=SwingV5, bits2..3=SwingH1, bit5=Clean, bits6..7=SwingH2
+        val swingV5 = if (state.swingVertical) 0x02 else 0x00
+        val swingH1 = if (state.swingHorizontal) 0x00 else 0x08 // 0=Auto, 2<<2=Off
+        b[5] = swingV5 or swingH1
+        b[6] = b[5].inv() and 0xFF
+
+        // Byte 7: bits3..4=SwingV7 (2=Auto, 0=Off), bits5..7=Fan (0=Auto, 2=Low, 3=Med, 4=High, 6=Turbo, 7=Econo)
+        val swingV7 = if (state.swingVertical) (2 shl 3) else 0x00
+        val fan88 = when {
+            state.turbo -> 6
+            state.eco -> 7
+            state.fanSpeed == AcFanSpeed.AUTO -> 0
+            state.fanSpeed == AcFanSpeed.QUIET || state.fanSpeed == AcFanSpeed.LOW -> 2
+            state.fanSpeed == AcFanSpeed.MEDIUM -> 3
+            else -> 4
+        }
+        b[7] = swingV7 or ((fan88 and 0x07) shl 5)
+        b[8] = b[7].inv() and 0xFF
+
+        // Byte 9: bits0..2=Mode, bit3=Power, bits4..7=Temp (tempC - 17)
+        val modeBits = when (state.mode) {
+            AcMode.AUTO -> 0
+            AcMode.COOL -> 1
+            AcMode.DRY -> 2
+            AcMode.FAN -> 3
+            AcMode.HEAT -> 4
+        }
+        val powerBit = if (state.power) 1 else 0
+        val tempNib = (state.temperatureC.coerceIn(17, 31) - 17) and 0x0F
+        b[9] = (modeBits and 0x07) or (powerBit shl 3) or (tempNib shl 4)
+        b[10] = b[9].inv() and 0xFF
+
+        val out = ArrayList<Int>(190)
+        emitPdmSectionLsb(out, b, hdrMark = 3140, hdrSpace = 1630, bitMark = 370, oneSpace = 420, zeroSpace = 1220)
+        return EncodedIrFrame(38000, out.toIntArray(), "MHI-88 ${stateSummary(state)} B9=0x${b[9].toHex2()}")
+    }
+
+    // -------------------------------------------------------------------------
+    // 9C. MITSUBISHI ELECTRIC AC 144-bit (18 bytes, sent 2x) @ 38 kHz
     // -------------------------------------------------------------------------
     fun encodeMitsubishi144(state: AcState): EncodedIrFrame {
         val b = IntArray(18)
@@ -560,6 +677,41 @@ object AcProtocolEncoder {
             emitPdmSectionLsb(out, b, hdrMark = 3400, hdrSpace = 1750, bitMark = 450, oneSpace = 1300, zeroSpace = 420)
         }
         return EncodedIrFrame(38000, out.toIntArray(), "Mitsubishi144 ${stateSummary(state)} chk=0x${b[17].toHex2()}")
+    }
+
+    // -------------------------------------------------------------------------
+    // 9D. MITSUBISHI ELECTRIC AC 112-bit (14 bytes) @ 38 kHz — MSY-JP / MSZ-GL
+    // -------------------------------------------------------------------------
+    fun encodeMitsubishi112(state: AcState): EncodedIrFrame {
+        val b = IntArray(14)
+        b[0] = 0x23
+        b[1] = 0xCB
+        b[2] = 0x26
+        b[3] = 0x01
+        b[4] = 0x00
+        b[5] = if (state.power) 0x24 else 0x20
+        b[6] = when (state.mode) {
+            AcMode.HEAT -> 0x01
+            AcMode.DRY -> 0x02
+            AcMode.COOL -> 0x03
+            AcMode.FAN -> 0x07
+            AcMode.AUTO -> 0x08
+        }
+        b[7] = (31 - state.temperatureC.coerceIn(16, 31)) and 0x0F
+        val fanBits = when (state.fanSpeed) {
+            AcFanSpeed.AUTO -> 0
+            AcFanSpeed.QUIET, AcFanSpeed.LOW -> 2
+            AcFanSpeed.MEDIUM -> 3
+            AcFanSpeed.HIGH -> 5
+        }
+        val swingV = if (state.swingVertical) 0x38 else 0x00
+        b[8] = swingV or fanBits
+        b[12] = if (state.swingHorizontal) 0x08 else 0x00
+        b[13] = sumBytes(b, 0, 13)
+
+        val out = ArrayList<Int>(240)
+        emitPdmSectionLsb(out, b, hdrMark = 3450, hdrSpace = 1696, bitMark = 420, oneSpace = 1250, zeroSpace = 420)
+        return EncodedIrFrame(38000, out.toIntArray(), "Mitsubishi112 ${stateSummary(state)} chk=0x${b[13].toHex2()}")
     }
 
     // -------------------------------------------------------------------------

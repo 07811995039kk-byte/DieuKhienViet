@@ -37,6 +37,9 @@ object IrDatabase {
 
     fun getProfileById(profileId: String): RemoteProfile? = profileIndex[profileId]
 
+    fun getAlternativeProfilesForBrand(category: DeviceCategory, brandName: String): List<RemoteProfile> =
+        brands.firstOrNull { it.category == category && it.name == brandName }?.profiles.orEmpty()
+
     fun totalBrandCount(): Int = brands.size
 
     fun totalProfileCount(): Int = profileIndex.size
@@ -67,13 +70,17 @@ object IrDatabase {
             AcProtocolFamily.SAMSUNG_112 to "Samsung Digital Inverter / WindFree",
             AcProtocolFamily.COOLIX_24 to "Samsung OEM Dự phòng"
         ),
-        acBrand("Mitsubishi Electric", true, listOf("mitsubishi", "mitsu", "mr slim"),
-            AcProtocolFamily.MITSUBISHI_144 to "Mitsubishi Electric Mr.Slim (144-bit)",
-            AcProtocolFamily.COOLIX_24 to "Mitsubishi OEM Dự phòng"
+        acBrand("Mitsubishi Heavy", true, listOf("mitsubishi heavy", "mitsubishi", "mhi", "heavy", "srk", "rla502", "rkx502", "mitsu"),
+            AcProtocolFamily.MITSUBISHI_HEAVY_152 to "Mitsubishi Heavy Inverter (Mã 1 - 152-bit SRK-ZM/ZS/YYP/RLA502)",
+            AcProtocolFamily.MITSUBISHI_HEAVY_88 to "Mitsubishi Heavy Inverter (Mã 2 - 88-bit SRK-ZJ/ZMP/YXP/RKX502)",
+            AcProtocolFamily.MITSUBISHI_144 to "Mitsubishi Electric (Mã 3 - 144-bit dự phòng)",
+            AcProtocolFamily.MITSUBISHI_112 to "Mitsubishi Electric (Mã 4 - 112-bit dự phòng)"
         ),
-        acBrand("Mitsubishi Heavy", true, listOf("mitsubishi heavy", "mhi", "heavy"),
-            AcProtocolFamily.MITSUBISHI_144 to "Mitsubishi Heavy (Mã 1)",
-            AcProtocolFamily.FUJITSU_128 to "Mitsubishi Heavy (Mã 2)"
+        acBrand("Mitsubishi Electric", true, listOf("mitsubishi", "mitsu", "mr slim", "msy", "msz"),
+            AcProtocolFamily.MITSUBISHI_144 to "Mitsubishi Electric Mr.Slim (Mã 1 - 144-bit)",
+            AcProtocolFamily.MITSUBISHI_112 to "Mitsubishi Electric Inverter MSY/MSZ (Mã 2 - 112-bit)",
+            AcProtocolFamily.MITSUBISHI_HEAVY_152 to "Mitsubishi Heavy 152-bit (Mã 3 - nếu máy là MHI)",
+            AcProtocolFamily.MITSUBISHI_HEAVY_88 to "Mitsubishi Heavy 88-bit (Mã 4 - nếu máy là MHI)"
         ),
         acBrand("Gree", true, listOf("gree", "tosot"),
             AcProtocolFamily.GREE_64 to "Gree YAN1F / YB1F (Chuẩn 64-bit)",
@@ -173,14 +180,16 @@ object IrDatabase {
             AcProtocolFamily.MIDEA_48 to "Dòng OEM Phổ thông (Mã 4 - Midea48)"
         ),
         acBrand("Điều hòa Đa năng (Tất cả hãng)", true, listOf("universal", "da nang", "khac"),
-            AcProtocolFamily.COOLIX_24 to "Bộ mã Đa năng 1 (Coolix/Midea)",
+            AcProtocolFamily.COOLIX_24 to "Bộ mã Đa năng 1 (Coolix/Midea/Casper)",
             AcProtocolFamily.GREE_64 to "Bộ mã Đa năng 2 (Gree)",
             AcProtocolFamily.DAIKIN_280 to "Bộ mã Đa năng 3 (Daikin)",
             AcProtocolFamily.PANASONIC_27 to "Bộ mã Đa năng 4 (Panasonic)",
-            AcProtocolFamily.LG_28_V2 to "Bộ mã Đa năng 5 (LG)",
-            AcProtocolFamily.TCL_112 to "Bộ mã Đa năng 6 (TCL/Electrolux)",
-            AcProtocolFamily.MITSUBISHI_144 to "Bộ mã Đa năng 7 (Mitsubishi)",
-            AcProtocolFamily.TOSHIBA_72 to "Bộ mã Đa năng 8 (Toshiba)"
+            AcProtocolFamily.MITSUBISHI_HEAVY_152 to "Bộ mã Đa năng 5 (Mitsubishi Heavy 152-bit)",
+            AcProtocolFamily.MITSUBISHI_HEAVY_88 to "Bộ mã Đa năng 6 (Mitsubishi Heavy 88-bit)",
+            AcProtocolFamily.LG_28_V2 to "Bộ mã Đa năng 7 (LG DualCool)",
+            AcProtocolFamily.TCL_112 to "Bộ mã Đa năng 8 (TCL/Electrolux)",
+            AcProtocolFamily.MITSUBISHI_144 to "Bộ mã Đa năng 9 (Mitsubishi Electric)",
+            AcProtocolFamily.TOSHIBA_72 to "Bộ mã Đa năng 10 (Toshiba)"
         )
     )
 

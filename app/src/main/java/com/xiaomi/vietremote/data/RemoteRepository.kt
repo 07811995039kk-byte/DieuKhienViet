@@ -15,7 +15,7 @@ import org.json.JSONObject
 
 data class AppPreferences(
     val hapticFeedback: Boolean = true,
-    val darkThemeMode: String = "SYSTEM", // SYSTEM, DARK, LIGHT
+    val darkThemeMode: String = "DARK", // DARK (flagship default), SYSTEM, LIGHT
     val showDebugSignal: Boolean = false
 )
 
@@ -37,7 +37,7 @@ class RemoteRepository(context: Context) {
 
     fun loadPreferences(): AppPreferences = AppPreferences(
         hapticFeedback = prefs.getBoolean(KEY_HAPTIC, true),
-        darkThemeMode = prefs.getString(KEY_THEME, "SYSTEM") ?: "SYSTEM",
+        darkThemeMode = prefs.getString(KEY_THEME, "DARK") ?: "DARK",
         showDebugSignal = prefs.getBoolean(KEY_DEBUG, false)
     )
 
@@ -83,11 +83,11 @@ class RemoteRepository(context: Context) {
 
     private fun defaultStarterRemotes(): List<SavedRemote> = listOf(
         SavedRemote(
-            displayName = "Điều hòa Phòng ngủ (Daikin)",
+            displayName = "Điều hòa Mitsubishi Heavy",
             roomName = "Phòng ngủ",
             category = DeviceCategory.AC,
-            brand = "Daikin",
-            profileId = "ac_daikin_1",
+            brand = "Mitsubishi Heavy",
+            profileId = "ac_mitsubishi_heavy_1",
             isPinned = true,
             acState = AcState(power = false, temperatureC = 26, mode = AcMode.COOL, fanSpeed = AcFanSpeed.AUTO)
         ),

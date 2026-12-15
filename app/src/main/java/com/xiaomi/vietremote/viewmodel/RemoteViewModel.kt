@@ -79,6 +79,17 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     fun getProfileForRemote(remote: SavedRemote): RemoteProfile? =
         IrDatabase.getProfileById(remote.profileId)
 
+    fun getAlternativeProfiles(remote: SavedRemote): List<RemoteProfile> =
+        IrDatabase.getAlternativeProfilesForBrand(remote.category, remote.brand)
+
+    fun switchRemoteProfile(remoteId: String, newProfileId: String) {
+        val updated = _uiState.value.savedRemotes.map {
+            if (it.id == remoteId) it.copy(profileId = newProfileId) else it
+        }
+        repository.saveRemotes(updated)
+        _uiState.update { it.copy(savedRemotes = updated) }
+    }
+
     fun addPairedRemote(
         profile: RemoteProfile,
         customName: String,

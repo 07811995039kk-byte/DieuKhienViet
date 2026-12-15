@@ -5,6 +5,7 @@ import com.xiaomi.vietremote.model.AcFanSpeed
 import com.xiaomi.vietremote.model.AcMode
 import com.xiaomi.vietremote.model.AcProtocolFamily
 import com.xiaomi.vietremote.model.AcState
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -35,6 +36,36 @@ class AcProtocolEncoderTest {
                 frameOn.patternUs.contentEquals(frameOff.patternUs)
             )
         }
+    }
+
+    @Test
+    fun mitsubishiHeavy152ProducesExact19ByteInvertedPairTiming() {
+        val frame = AcProtocolEncoder.encodeMitsubishiHeavy152(
+            AcState(power = true, temperatureC = 25, mode = AcMode.COOL, fanSpeed = AcFanSpeed.AUTO)
+        )
+        assertEquals(38000, frame.frequencyHz)
+        // Header(2) + 19 bytes * 8 bits * 2 (304) + footer mark(1) = 307 entries
+        assertEquals(307, frame.patternUs.size)
+        assertEquals(3140, frame.patternUs[0])
+        assertEquals(1630, frame.patternUs[1])
+        assertEquals(370, frame.patternUs[2])
+        // First bit of 0xAD (10101101) LSB-first is 1 -> OneSpace = 420us
+        assertEquals(420, frame.patternUs[3])
+        // Second bit of 0xAD is 0 -> ZeroSpace = 1220us
+        assertEquals(1220, frame.patternUs[5])
+    }
+
+    @Test
+    fun mitsubishiHeavy88ProducesExact11ByteInvertedPairTiming() {
+        val frame = AcProtocolEncoder.encodeMitsubishiHeavy88(
+            AcState(power = true, temperatureC = 25, mode = AcMode.COOL, fanSpeed = AcFanSpeed.LOW)
+        )
+        assertEquals(38000, frame.frequencyHz)
+        // Header(2) + 11 bytes * 8 bits * 2 (176) + footer mark(1) = 179 entries
+        assertEquals(179, frame.patternUs.size)
+        assertEquals(3140, frame.patternUs[0])
+        assertEquals(1630, frame.patternUs[1])
+        assertTrue(frame.summary.startsWith("MHI-88"))
     }
 
     @Test
